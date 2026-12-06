@@ -340,18 +340,28 @@ test('cache invalidations: same-object mapVersion bump, entrance change, malform
   assert.equal(scene.diagnostics().staticBuilds, 6);
 });
 
-test('street camera rebuilds only when its world window changes', () => {
+test('street camera reuses its padded static frame until movement exceeds the margin', () => {
   const factory = canvasFactory();
   const canvas = makeCanvas();
   const scene = new DistrictScene(canvas, { canvasFactory: factory });
   const v = districtView({ camera: 'street', position: { x: 100, y: 100, visited: [], bike: null } });
   scene.draw(v);
-  assert.equal(scene.diagnostics().staticBuilds, 1);
+  assert.equal(scene.diagnostics().staticBuilds, 1, 'first street frame paints the padded layer');
+  const scale = scene.diagnostics().transform.scale;
+  assert.ok(scale > 1);
+  v.position = { x: 100 + 6 / scale, y: 100, visited: [], bike: null };
   scene.draw(v);
-  assert.equal(scene.diagnostics().staticBuilds, 1);
-  v.position = { x: 130, y: 120, visited: [], bike: null };
+  assert.equal(scene.diagnostics().staticBuilds, 1, 'a 6 CSS px step reuses the padded layer');
+  assert.ok(scene.diagnostics().cacheReuses >= 1);
+  v.position = { x: 100, y: 100, visited: [], bike: null };
   scene.draw(v);
-  assert.equal(scene.diagnostics().staticBuilds, 2);
+  assert.equal(scene.diagnostics().staticBuilds, 1, 'walking back inside the margin still reuses');
+  v.position = { x: 100 + 90 / scale, y: 100, visited: [], bike: null };
+  scene.draw(v);
+  assert.equal(scene.diagnostics().staticBuilds, 2, 'leaving the 72 CSS px margin repaints');
+  const after = scene.diagnostics();
+  assert.equal(after.cacheReuses, 2);
+  assert.ok(after.cacheBytes > 400 * 300 * 4, 'street cache includes the padding');
 });
 
 test('fit camera matrix centers full bounds and inverts exactly', () => {

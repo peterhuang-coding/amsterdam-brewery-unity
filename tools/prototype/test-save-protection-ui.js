@@ -135,3 +135,23 @@ test('manual save and save-to-menu are real, keyboard-reachable menu actions', a
   assert.equal(h.overlay().hidden, true);
   h.close();
 });
+
+test('the fullscreen action toggles the immersive layout without touching the save', async () => {
+  const saved = envelope(started());
+  const storage = new Map([[PRIMARY, JSON.stringify(saved)]]);
+  const h = await harness(null, { storage });
+  assert.equal(h.hasBodyClass('is-immersive'), false, 'VM fixture starts in page layout');
+  await h.click({ action: 'fullscreen' });
+  assert.equal(h.hasBodyClass('is-immersive'), true);
+  assert.equal(h.diagnostics().game.phase, 'prep', 'fullscreen does not change the run');
+  await h.click({ action: 'fullscreen' });
+  assert.equal(h.hasBodyClass('is-immersive'), true, 'exiting browser fullscreen keeps the stage layout');
+
+  await h.click({ action: 'menu' });
+  assert.ok(hasAction(h, '切换回页面布局'));
+  const layoutIndex = [...h.dialogActions().matchAll(/data-modal-action="(\d+)"/g)].length - 1;
+  await h.clickModal(layoutIndex);
+  assert.equal(h.hasBodyClass('is-immersive'), false);
+  assert.ok(hasAction(h, '切换到全屏布局'), 'the menu now offers the way back');
+  h.close();
+});

@@ -264,6 +264,17 @@
     notify('自动保存已暂停。本次进度不会写入存档，可从主菜单重新处理。',true);
   }
   const PHASE_LABELS={welcome:'欢迎',prep:'白天准备',brew:'酿酒',forage:'打捞',explore:'夜探',journey:'出行',night:'营业',summary:'打烊结算',ending:'结局'};
+  function setImmersive(on){
+    document.body.classList.toggle('is-immersive',Boolean(on));
+    const button=$('fullscreen-button');if(button)button.setAttribute('aria-pressed',on?'true':'false');
+    if(!on&&document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});
+  }
+  function toggleFullscreen(){
+    const shell=document.querySelector('.game-shell')||document.documentElement;
+    if(document.fullscreenElement){document.exitFullscreen?.().catch(()=>{});setImmersive(true);return;}
+    setImmersive(true);
+    shell?.requestFullscreen?.().catch(()=>{});
+  }
   function showMainMenu(note=''){
     const backup=SG.loadBackup(localStorage,validateEnvelope);
     const body=`<p>第 ${state.day} 天 · ${PHASE_LABELS[state.phase]||esc(state.phase)} · 现金 ${money(state.cash)} · 累计满意 ${state.totalSatisfied} 位</p>`+
@@ -277,6 +288,8 @@
       if(backup.status==='ready')buttons.push({label:'恢复上一份备份',secondary:true,run:()=>restoreBackupNow(backup)});
       buttons.push({label:'开始新三天',secondary:true,run:()=>confirmRestart()});
     }
+    const immersive=document.body.classList.contains('is-immersive');
+    buttons.push({label:immersive?'切换回页面布局':'切换到全屏布局',secondary:true,run:()=>{setImmersive(!immersive);showMainMenu(immersive?'已切换到页面布局。':'已切换到全屏布局。');}});
     modal('TWEEDE KANS · 主菜单','运河边的第二次机会。',body,buttons,'menu');
   }
   function confirmRestart(){
@@ -1012,6 +1025,7 @@
     if(data.action==='map-cancel'){map.controller?.abort();return;}
     if(data.action==='travel-cancel'){cancelTravel();return;}
     if(data.action==='menu'){showMainMenu();return;}
+    if(data.action==='fullscreen'){toggleFullscreen();return;}
     if(ui.modal||!available())return;
     if(data.action==='travel-confirm'){confirmTravel();return;}
     if(data.action==='travel-board'){boardTravel();return;}

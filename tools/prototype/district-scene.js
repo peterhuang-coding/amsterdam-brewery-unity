@@ -32,6 +32,11 @@
   var MAX_BACKING_SIDE = 2048;
   var MAX_DPR = 2;
   var STREET_ZOOM = 2.6;
+  // Street view follows the player. Repainting the whole static district every
+  // camera step made movement hitch on high-DPR screens, so the static layer
+  // carries a padded margin and is blitted with the camera delta until the
+  // player leaves that margin. Fit/overview cameras stay unpadded.
+  var STREET_CACHE_MARGIN = 72;
   var SHAPE_KINDS = ['water', 'road', 'bridge', 'building'];
   var SHORT_CREDIT = 'Map data: Kadaster / PDOK BGT · CC0-1.0';
 
@@ -832,7 +837,11 @@
     };
   };
 
-  DistrictScene.prototype._buildCacheKey = function (view, data, camera, cssW, cssH, backingW, backingH, dpr) {
+  DistrictScene.prototype._buildCacheKey = function (view, data, camera, cssW, cssH, backingW, backingH, dpr, anchored) {
+    var visible = anchored
+      ? ['anchor', camera.scale.toFixed(6)]
+      : ['fit', camera.vis[0].toFixed(4), camera.vis[1].toFixed(4),
+        camera.vis[2].toFixed(4), camera.vis[3].toFixed(4)];
     return [
       view.mode,
       view.afterHours ? 1 : 0,
@@ -840,8 +849,9 @@
       data.mapVersion,
       view.activeDistrictId || (view.data && view.data.id) || '',
       cssW.toFixed(3), cssH.toFixed(3), backingW, backingH, dpr.toFixed(3),
-      camera.vis[0].toFixed(4), camera.vis[1].toFixed(4),
-      camera.vis[2].toFixed(4), camera.vis[3].toFixed(4),
+      // Street view keys the padded frame by scale only; its camera delta is
+      // applied by the blit offset and checked against the margin separately.
+      visible.join(','),
       // District labels are static; key them by their actual contents so a
       // caller that rebuilds an equivalent districts array still reuses.
       districtSignature(view.districts),
@@ -947,14 +957,35 @@
     } catch (e) { reduced = !!view.reducedMotion; }
     var t = reduced ? 0 : timeSeconds;
 
-    var cacheKey = this._buildCacheKey(view, data, camera, cssW, cssH, backingW, backingH, dpr);
+    // A following street camera is padded so the static district can be reused
+    // while the player walks inside the margin. Fit/overview keeps the original
+    // viewport-sized cache.
+    var margin = 0;
+    if (view.camera === 'street') {
+      margin = Math.min(STREET_CACHE_MARGIN,
+        Math.max(0, (MAX_BACKING_SIDE / dpr - cssW) / 2),
+        Math.max(0, (MAX_BACKING_SIDE / dpr - cssH) / 2));
+      if (margin < 8) margin = 0;
+    }
+    var cacheCssW = cssW + margin * 2, cacheCssH = cssH + margin * 2;
+    var cacheBackingW = clamp(Math.round(cacheCssW * dpr), 1, MAX_BACKING_SIDE);
+    var cacheBackingH = clamp(Math.round(cacheCssH * dpr), 1, MAX_BACKING_SIDE);
+    var anchored = margin > 0;
+    var cacheKey = this._buildCacheKey(view, data, camera, cssW, cssH, cacheBackingW, cacheBackingH, dpr, anchored);
     var ctx = this.ctx;
-    if (this._cacheKey !== cacheKey) {
+    var needsBuild = this._cacheKey !== cacheKey || !this._off ||
+      this._off.width !== cacheBackingW || this._off.height !== cacheBackingH;
+    if (!needsBuild && anchored && this._staticCamera) {
+      var deltaX = camera.tx - this._staticCamera.tx;
+      var deltaY = camera.ty - this._staticCamera.ty;
+      if (Math.abs(deltaX) > margin + 1e-6 || Math.abs(deltaY) > margin + 1e-6) needsBuild = true;
+    }
+    if (needsBuild) {
       var built = false;
       if (this._canCache) {
         if (!this._off) {
           var off = null;
-          try { off = this._makeOffscreen(backingW, backingH); } catch (e) { off = null; }
+          try { off = this._makeOffscreen(cacheBackingW, cacheBackingH); } catch (e) { off = null; }
           if (!off || typeof off.getContext !== 'function') {
             this._canCache = false;
           } else {
@@ -962,12 +993,23 @@
           }
         }
         if (this._off) {
-          if (this._off.width !== backingW || this._off.height !== backingH) {
-            this._off.width = backingW;
-            this._off.height = backingH;
+          if (this._off.width !== cacheBackingW || this._off.height !== cacheBackingH) {
+            this._off.width = cacheBackingW;
+            this._off.height = cacheBackingH;
           }
           var octx = this._off.getContext('2d');
-          this._paintStatic(octx, view, data, camera, linkInfo.links, cssW, cssH, dpr);
+          var paintCamera = camera;
+          if (anchored) {
+            var worldMargin = margin / camera.scale;
+            paintCamera = {
+              mode: camera.mode, camera: 'street', scale: camera.scale,
+              tx: camera.tx + margin, ty: camera.ty + margin,
+              vis: [camera.vis[0] - worldMargin, camera.vis[1] - worldMargin,
+                camera.vis[2] + worldMargin, camera.vis[3] + worldMargin]
+            };
+          }
+          this._paintStatic(octx, view, data, paintCamera, linkInfo.links, cacheCssW, cacheCssH, dpr);
+          this._staticCamera = anchored ? { tx: camera.tx, ty: camera.ty, scale: camera.scale } : null;
           built = true;
         }
       }
@@ -986,7 +1028,16 @@
     ctx.fillStyle = theme.ground;
     ctx.fillRect(0, 0, cssW, cssH);
     if (this._off) {
-      ctx.drawImage(this._off, 0, 0, backingW, backingH, 0, 0, cssW, cssH);
+      if (anchored && this._staticCamera) {
+        var srcX = (margin + camera.tx - this._staticCamera.tx) * dpr;
+        var srcY = (margin + camera.ty - this._staticCamera.ty) * dpr;
+        var srcW = cssW * dpr, srcH = cssH * dpr;
+        srcX = Math.max(0, Math.min(this._off.width - srcW, srcX));
+        srcY = Math.max(0, Math.min(this._off.height - srcH, srcY));
+        ctx.drawImage(this._off, srcX, srcY, srcW, srcH, 0, 0, cssW, cssH);
+      } else {
+        ctx.drawImage(this._off, 0, 0, cacheBackingW, cacheBackingH, 0, 0, cssW, cssH);
+      }
     } else {
       this._paintStatic(ctx, view, data, camera, linkInfo.links, cssW, cssH, dpr);
     }

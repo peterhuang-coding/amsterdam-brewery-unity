@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#173c49">
   <title>Tweede Kans · 运河边的第二次机会</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='8' fill='%23233943'/%3E%3Ctext x='24' y='32' text-anchor='middle' font-family='Georgia' font-size='24' fill='%23edbd79'%3ETK%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="reopening.css?v=immersive-v2">
+  <link rel="stylesheet" href="reopening.css?v=immersive-v3">
   <link rel="stylesheet" href="backstage.css?v=flower-network-v1">
   <link rel="stylesheet" href="journey.css?v=flower-network-v1">
   <script src="journey-core.js?v=flower-network-v1" defer></script>
@@ -24,7 +24,7 @@
   <script src="backstage-ui.js?v=city-journey-v1" defer></script>
   <script src="journey-ui.js?v=flower-network-v1" defer></script>
   <script src="save-guard.js?v=save-protection-v1" defer></script>
-  <script src="reopening-ui.js?v=immersive-v1" defer></script>
+  <script src="reopening-ui.js?v=immersive-v3" defer></script>
 </head>
 <body class="is-immersive">
   <div class="game-shell">
@@ -50,6 +50,7 @@
             <div class="room-label"><span class="live-dot"></span><span id="room-time">门口的灯，还亮着</span></div>
             <div class="room-caption" id="room-caption">这家店，值得再来一次。</div>
             <div class="equipment" id="equipment"></div>
+            <div id="key-hints" class="key-hints" aria-hidden="true"></div>
           </div>
           <div id="backstage-controls" class="backstage-controls" hidden aria-label="城市背面探险操作">
             <div class="exp-status"><div><span>收班前</span><strong id="exp-clock">180s</strong></div><div><span>背包</span><strong id="exp-load">0 / 8</strong></div><div><span>状态</span><strong id="exp-health">●●●</strong></div><button data-action="exp-command" data-verb="map">地图 · M</button></div>
@@ -64,7 +65,7 @@
           <div class="story-line" id="story-line"><span class="quote-mark">“</span><p>重新开张那晚，我想坐回窗边的老位子。</p><span class="story-author">— Lotte</span></div>
         </section>
 
-        <aside class="action-board" aria-label="当前行动">
+        <aside class="action-board is-open" aria-label="当前行动">
           <div id="action-content"></div>
         </aside>
       </div>
@@ -72,6 +73,7 @@
       <section class="journal" aria-label="营业记录"><div class="journal-heading"><h2>柜台记事</h2><span id="save-status">进度自动保存在这台设备</span></div><ol id="journal-entries"></ol></section>
     </main>
     <footer><span>TWEEDE KANS <i>意为「第二次机会」</i></span><span id="control-hint">鼠标或键盘操作 · H 查看帮助 · P 暂停</span><a href="legacy.html">旧版实验室 ↗</a></footer>
+    <button id="panel-toggle" class="panel-toggle" data-action="panel" aria-label="收起操作面板" aria-expanded="true" title="操作面板 O">收起 · O</button>
   </div>
 
   <div id="notice" class="notice" role="status" aria-live="polite" aria-atomic="true"></div>

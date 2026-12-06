@@ -160,26 +160,27 @@ body.is-immersive .pour-stations{margin:4px 14px;max-height:110px;overflow-y:aut
 body.is-immersive .story-line{margin:4px 14px 0;padding:6px 0;border-top:0}
 body.is-immersive .action-board{height:100%;min-height:0;margin:0;border:0;border-left:1px solid #b6c2a9;border-top:0;box-shadow:none;overflow-y:auto;padding:20px 18px;background:#eae6d3}
 body.is-immersive .journal,body.is-immersive footer{display:none}
-@media(max-width:800px){
+body.is-immersive .pub-column{position:relative}
+body.is-immersive.is-city-map .pub-room{flex:1 1 auto}
+body.is-immersive.is-city-map .pub-room canvas{width:100%;height:100%;max-width:none;max-height:none;aspect-ratio:auto}
+body.is-immersive.is-city .queue-heading,
+body.is-immersive.is-city .guest-queue,
+body.is-immersive.is-city .story-line{display:none}
+body.is-immersive.is-city-map #city-toolbar{position:absolute;left:12px;right:12px;bottom:12px;z-index:8;margin:0;padding:7px 8px;background:#102d36e6;border:1px solid #6d8a80;border-radius:4px;box-shadow:0 4px 18px #0006;backdrop-filter:blur(3px)}
+body.is-immersive.is-city-map #city-toolbar button{min-height:36px}
+.key-hints{position:absolute;right:14px;bottom:14px;z-index:5;max-width:calc(100% - 28px);padding:5px 9px;border-radius:3px;background:#102d36c9;color:#e9dfc2;font:10px/1.5 var(--mono);letter-spacing:.2px;pointer-events:none;text-align:right}
+body.is-immersive.is-city-map .key-hints{bottom:64px}
+.panel-toggle{display:none}
+@media(max-width:900px){
   body.is-immersive .masthead{flex-basis:52px;height:52px;padding:0 12px}
   body.is-immersive .chapter-heading{padding:4px 12px;min-height:40px}
-  body.is-immersive .play-layout{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,38%)}
+  body.is-immersive .play-layout{grid-template-columns:1fr;position:relative}
   body.is-immersive .pub-column{min-height:0}
-  body.is-immersive .action-board{border-left:0;border-top:1px solid #b6c2a9;padding:16px 14px}
-  body.is-immersive .guest-queue{max-height:88px}
-  body.is-immersive .pour-stations{max-height:92px}
-}
-
-/* Phone immersive: the wide map gets the width; destination cards yield to it,
-   and the toolbar becomes one horizontal strip instead of a 3-row block. */
-@media(max-width:800px){
-  body.is-immersive .play-layout{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
-  body.is-immersive .pub-room{flex:0 0 auto}
-  body.is-immersive.is-city-map .queue-heading,
-  body.is-immersive.is-city-map .guest-queue,
-  body.is-immersive.is-city-map .story-line{display:none}
-  body.is-immersive #city-toolbar{flex-wrap:wrap;overflow:visible;padding:5px 8px;gap:5px;margin:0}
+  body.is-immersive .action-board{position:absolute;top:0;right:0;bottom:0;left:auto;width:min(360px,92vw);height:auto;z-index:30;transform:translateX(103%);transition:transform .2s ease;box-shadow:-10px 0 30px #0007;border-left:1px solid #b6c2a9;border-top:0;padding:18px 16px}
+  body.is-immersive .action-board.is-open{transform:none}
+  body.is-immersive #panel-toggle{display:block;position:fixed;top:108px;right:12px;z-index:40;padding:8px 11px;border:1px solid #6d8a80;border-radius:3px;background:#102d36ee;color:#f0e8cf;font:11px/1.2 var(--body);box-shadow:0 4px 14px #0006}
+  body.is-immersive #city-toolbar{flex-wrap:wrap;gap:5px;padding:6px 8px}
   body.is-immersive #city-toolbar>span{flex:1 1 100%;font-size:10px;line-height:1.4}
   body.is-immersive #city-toolbar button{flex:1 1 30%;min-height:36px;padding:5px 6px;font-size:10px;white-space:normal}
-  body.is-immersive #city-toolbar button:disabled{opacity:.55}
+  body.is-immersive.is-city-map .key-hints{bottom:124px;font-size:9px;max-width:calc(100% - 24px)}
 }

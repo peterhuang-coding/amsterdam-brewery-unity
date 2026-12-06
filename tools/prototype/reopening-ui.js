@@ -3,7 +3,7 @@
   const R=window.Reopening, C=window.DistrictCity, SG=window.SaveGuard;
   const $=id=>document.getElementById(id);
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const ui={selected:null,beer:'blond',premium:false,modal:null,returnFocus:null,brewElapsed:0,sound:true,tutorialSeen:false,signature:'',lastFrame:performance.now(),lastSave:0,noticeTimer:null,audio:null,city:null,cityPath:[],cityTarget:null,cityMode:'map',cityPlace:'pub',cityNear:'pub',cityFerry:false,cityZoom:2,cityCamera:'street',hintDismissed:false,cityKeys:new Set(),cityFrame:performance.now(),notebook:false};
+  const ui={selected:null,beer:'blond',premium:false,modal:null,returnFocus:null,brewElapsed:0,sound:true,tutorialSeen:false,signature:'',lastFrame:performance.now(),lastSave:0,noticeTimer:null,audio:null,city:null,cityPath:[],cityTarget:null,cityMode:'map',cityPlace:'pub',cityNear:'pub',cityFerry:false,cityZoom:2,cityCamera:'street',hintDismissed:false,cityKeys:new Set(),cityFrame:performance.now(),notebook:false,panelOpen:true};
   let state=R.createGame(seedFromUrl());
   const serviceReactions=[];
   let reactionNightDay=state.day,reactionSequence=0,bouquetReaction=false;
@@ -149,6 +149,11 @@
     if(action.type==='explore'){ui.city=C.parkBike(ui.city);ui.cityKeys.clear();ui.cityPath=[];backstage.clear();backstage.signature='';backstage.overview=false;}
     if(action.type==='returnExplore')queueReturn('pub','place');
     if(action.type==='start'||state.day!==previousDay)queueReturn('pub','map');
+    if(action.type==='start'||action.type==='city-map')setPanel(false);
+    if(previous!==state.phase){
+      if(state.phase==='prep')setPanel(false);
+      else if(['night','brew','forage','journey','explore','summary','ending'].includes(state.phase))setPanel(true);
+    }
     if(previous==='night'&&state.phase==='summary')queueReturn('pub','map');
     if(action.type==='prepare'&&action.kind==='brew')ui.brewElapsed=0;
     if(action.type==='brewHit')ui.brewElapsed=0;
@@ -275,6 +280,14 @@
     setImmersive(true);
     shell?.requestFullscreen?.().catch(()=>{});
   }
+  function setPanel(open){
+    ui.panelOpen=Boolean(open);
+    const board=document.querySelector('.action-board');
+    if(board)board.classList.toggle('is-open',ui.panelOpen);
+    const button=$('panel-toggle');
+    if(button){button.textContent=ui.panelOpen?'收起 · O':'操作面板 · O';button.setAttribute('aria-expanded',String(ui.panelOpen));button.setAttribute('aria-label',ui.panelOpen?'收起操作面板':'打开操作面板');}
+  }
+  function togglePanel(){setPanel(!ui.panelOpen);}
   function showMainMenu(note=''){
     const backup=SG.loadBackup(localStorage,validateEnvelope);
     const body=`<p>第 ${state.day} 天 · ${PHASE_LABELS[state.phase]||esc(state.phase)} · 现金 ${money(state.cash)} · 累计满意 ${state.totalSatisfied} 位</p>`+
@@ -801,7 +814,7 @@
     const place=id?cityPlace(id):nearVenue();
     if(place?.id==='garden'&&state.phase!=='prep'){notify('温室日间侧门白天开放。');return;}
     if(!place||place.id==='garden'&&!gardenActive()||place.districtId!==ui.city.districtId||Math.hypot(ui.city.x-place.x,ui.city.y-place.y)>C.ARRIVAL_RADIUS||!C.segmentWalkable(ui.city,place,'walk')){notify('再靠近一点，就能进去了。');return;}
-    const source=ui.cartFollowing?'cart':undefined;cancelRoutes();ui.city=C.parkBike(ui.city);ui.cityPlace=place.id;ui.cityMode='place';
+    const source=ui.cartFollowing?'cart':undefined;cancelRoutes();ui.city=C.parkBike(ui.city);ui.cityPlace=place.id;ui.cityMode='place';setPanel(true);
     if(place.id==='garden')dispatch({type:'gardenVisit',position:{map:ui.city.map,districtId:ui.city.districtId,x:ui.city.x,y:ui.city.y},source});
     else if(!ui.city.visited.includes(place.id))ui.city.visited.push(place.id);
     save();render();
@@ -850,6 +863,7 @@
   }
   function render(){
     document.body.classList.toggle('is-city-map',cityMapVisible());
+    document.body.classList.toggle('is-city',inCity());
     if(!available()){mapPanel();return;}
     document.body.classList.toggle('is-journey',state.phase==='journey');
     document.body.classList.toggle('is-expedition',state.phase==='explore');document.body.classList.toggle('is-auto-expedition',state.phase==='explore'&&Boolean(state.backstage.run.auto?.enabled));$('backstage-controls').hidden=state.phase!=='explore';
@@ -872,6 +886,8 @@
     $('journal-entries').innerHTML=log.length?log.map(line=>`<li>${esc(line)}</li>`).join(''):'<li>房东说钥匙免费，保管钥匙的杯垫另算。</li><li>三天后开业。许可证需要营业流水，营业需要许可证。</li><li>街坊只想喝杯好酒。他们的要求居然最合理。</li>';
     $('control-hint').textContent=state.phase==='journey'?'WASD 移动 · B 骑车 · E 取放／帮助 · J 格挡 · Space 闪避 · P 暂停':inCity()?'WASD 移动 · 点击地点自动寻路 · B 骑车 · E 进入 · M 地图 · P 暂停':state.phase==='forage'?'A / D 换航道 · Space 打捞 · P 暂停':state.phase==='brew'?'Space 确认工艺 · P 暂停 · H 帮助':state.phase==='night'?'1 / 2 / 3 选客 · E 倒酒 · Space 收杯 · P 暂停':'鼠标或键盘操作 · H 帮助 · P 暂停';
     if(state.phase==='explore')$('control-hint').textContent=state.backstage.run.auto?.enabled?'点击选项 / 数字键做选择 · M 地图 · P 暂停 · H 帮助':'WASD 移动 · J 钩拉 · F 泡沫 · '+(state.backstage.run.street&&state.backstage.run.street.situation!=='legacy'?'N 引声 · R 拖桶 · ':'')+'Space 闪避 · E 互动 · M 地图 · P 暂停';
+    const hints=$('key-hints');if(hints)hints.textContent=state.phase==='journey'?'WASD 移动 · B 载具 · E 取放 · P 暂停 · O 面板':state.phase==='explore'?'WASD 移动 · J 钩 · F 泡沫 · Space 闪避 · E 互动 · O 面板':state.phase==='brew'?'Space 确认火候 · P 暂停 · O 面板':state.phase==='forage'?'A/D 换航道 · Space 打捞 · P 暂停 · O 面板':state.phase==='night'?'1/2/3 选客 · E 倒酒 · Space 收杯 · P 暂停 · O 面板':inCity()?'WASD/方向键 移动 · E 进入 · B 骑车 · M 地图 · P 暂停 · O 面板':'O 面板 · P 暂停 · H 帮助';
+    setPanel(ui.panelOpen);
     ui.signature=signature();updateMeters();drawScene(performance.now());
     if(oldFocus){const next=document.querySelector(`[data-focus="${CSS.escape(oldFocus)}"]`);if(next&&!next.disabled)next.focus({preventScroll:true});}
   }
@@ -1026,6 +1042,7 @@
     if(data.action==='travel-cancel'){cancelTravel();return;}
     if(data.action==='menu'){showMainMenu();return;}
     if(data.action==='fullscreen'){toggleFullscreen();return;}
+    if(data.action==='panel'){togglePanel();return;}
     if(ui.modal||!available())return;
     if(data.action==='travel-confirm'){confirmTravel();return;}
     if(data.action==='travel-board'){boardTravel();return;}
@@ -1055,7 +1072,7 @@
       case 'flower-cancel':dispatch({type:'flowerCancel'});break;
       case 'flower-store':if(nearBike())dispatch({type:'flowerStore',stored:!state.life.bouquet.stored});else notify('先走回停放自行车的位置。',true);break;
       case 'flower-use':if(ui.cityMode==='place'&&C.near(ui.city)?.id===(data.target==='display'?'pub':'lotte'))dispatch({type:'flowerUse',target:data.target});break;
-      case 'city-map':if(state.life.arrangement)return;ui.cityMode='map';useStreetView();ui.cityKeys.clear();render();break;
+      case 'city-map':if(state.life.arrangement)return;ui.cityMode='map';useStreetView();ui.cityKeys.clear();setPanel(false);render();break;
       case 'city-overview':ui.cityMode='map';ui.cityCamera='city';ui.cityKeys.clear();render();break;
       case 'city-street':ui.cityMode='map';useStreetView();ui.cityKeys.clear();render();break;
       case 'street-hint-close':ui.hintDismissed=true;render();break;
@@ -1111,6 +1128,7 @@
     if(backstage.key(e))return;
     if(inCity()&&!state.life.arrangement&&ui.cityMode==='map'&&['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'].includes(key)){e.preventDefault();if(ui.travel)return;const returnToLocal=ui.cityCamera==='city',canceledRoute=ui.cityPath.length>0||ui.cityTarget!==null||ui.routePending,held=[...ui.cityKeys];if(returnToLocal)useStreetView();cancelRoutes();held.forEach(k=>ui.cityKeys.add(k));ui.cityKeys.add(key);if(canceledRoute||returnToLocal)render();return;}
     if(e.repeat)return;
+    if(key==='o'){e.preventDefault();togglePanel();return;}
     if(key==='p'||key==='escape'){e.preventDefault();pause();return;}
     if(key==='h'){e.preventDefault();showHelp();return;}
     if(inCity()&&!state.life.arrangement){if(key==='b'){e.preventDefault();handleAction({dataset:{action:'city-bike'}});return;}if(key==='m'){e.preventDefault();if(ui.cityMode==='place'){ui.cityMode='map';useStreetView();}else if(ui.cityCamera==='street')ui.cityCamera='city';else useStreetView();render();return;}if(key==='e'&&ui.cityMode==='map'){e.preventDefault();enterCityPlace();return;}}

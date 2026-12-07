@@ -3,7 +3,7 @@
   const R=window.Reopening, C=window.DistrictCity, SG=window.SaveGuard;
   const $=id=>document.getElementById(id);
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const ui={selected:null,beer:'blond',premium:false,modal:null,returnFocus:null,brewElapsed:0,sound:true,tutorialSeen:false,signature:'',lastFrame:performance.now(),lastSave:0,noticeTimer:null,audio:null,city:null,cityPath:[],cityTarget:null,cityMode:'map',cityPlace:'pub',cityNear:'pub',cityFerry:false,cityZoom:2,cityCamera:'street',hintDismissed:false,cityKeys:new Set(),cityFrame:performance.now(),notebook:false,panelOpen:true};
+  const ui={selected:null,beer:'blond',premium:false,modal:null,returnFocus:null,brewElapsed:0,sound:true,tutorialSeen:false,signature:'',lastFrame:performance.now(),lastSave:0,noticeTimer:null,audio:null,city:null,cityPath:[],cityTarget:null,cityMode:'map',cityPlace:'pub',cityNear:'pub',cityFerry:false,cityZoom:1,cityCamera:'street',hintDismissed:false,cityKeys:new Set(),cityFrame:performance.now(),notebook:false,panelOpen:true};
   let state=R.createGame(seedFromUrl());
   const serviceReactions=[];
   let reactionNightDay=state.day,reactionSequence=0,bouquetReaction=false;
@@ -312,7 +312,7 @@
   function restart(seed){
     cancelRoutes();map.controller?.abort();map.sequence++;map.pendingReturn=null;map.travelDeparture=null;ui.travel=null;
     state=R.createGame(seed);ui.selected=null;ui.beer='blond';ui.premium=false;ui.brewElapsed=0;ui.tutorialSeen=false;
-    ui.city=null;savedCity=null;ui.cityMode='map';useStreetView();ui.hintDismissed=false;ui.cityPlace='pub';
+    ui.city=null;savedCity=null;ui.cityMode='map';useDistrictView();ui.hintDismissed=false;ui.cityPlace='pub';
     saveBlocked=false;bootIssue=null;lastSaveOk=null;
     save();startMap();window.scrollTo({top:0,behavior:'auto'});
   }
@@ -321,7 +321,7 @@
   const gardenActive=()=>available()&&ui.city.districtId==='depijp'&&R.garden.isMapConfigured();
   const cityPlace=id=>id==='garden'?{...C.GARDEN,name:'温室日间侧门',district:'De Pijp'}:C.PLACES[id];
   const nearVenue=()=>{const p=C.near(ui.city);return p?.id==='flowerCart'?null:p?.id==='garden'?cityPlace('garden'):p;};
-  function useStreetView(){ui.cityCamera='street';ui.cityZoom=2;}
+  function useDistrictView(){ui.cityCamera='street';ui.cityZoom=1;}
   const cityMapVisible=()=>available()&&inCity()&&(ui.cityMode==='map'||ui.cityPlace!=='pub');
   function cityView(){return {position:ui.city,path:ui.cityPath,target:ui.cityTarget,zoom:ui.cityZoom,camera:ui.cityCamera,mode:ui.cityMode,place:ui.cityPlace,afterHours:state.phase==='summary',notes:mapNotes(),bouquet:state.life.bouquet,display:state.life.display};}
   function cancelRoutes(){
@@ -373,7 +373,7 @@
     const intent=map.pendingReturn;if(!intent)return;
     const place=C.PLACES[intent.place];if(!place)throw new Error('返回地点无法读取，请重新开始或重试。');
     await loadDistrict(place.districtId,signal);if(!current())return;
-    ui.city=C.relocateToPlace(ui.city,intent.place);ui.cityPlace=intent.place;ui.cityMode=intent.mode==='place'?'place':'map';useStreetView();
+    ui.city=C.relocateToPlace(ui.city,intent.place);ui.cityPlace=intent.place;ui.cityMode=intent.mode==='place'?'place':'map';useDistrictView();
     map.pendingReturn=null;save();
   }
   function mapPanel(){
@@ -422,7 +422,7 @@
       `<button data-action="city-notebook" ${busy?'disabled':''}>${ui.notebook?'收起':'打开'}景点手册</button>`+
       (ui.cityMode==='place'?`<button data-action="city-map" ${busy?'disabled':''}>← 出去逛逛 · M</button>`:
       ui.cityCamera==='street'
-        ?`<button data-action="city-overview" ${busy?'disabled':''}>全城地图 · M</button><button data-action="city-zoom">${ui.cityZoom===1?'放大本地街区':'街区全景'}</button><button data-action="city-enter" ${near?'':'disabled'}>${near?'进入 '+esc(near.name)+' · E':'靠近地点后按 E'}</button>`
+        ?`<button data-action="city-overview" ${busy?'disabled':''}>全城地图 · M</button><button data-action="city-zoom">${ui.cityZoom===1?'跟随人物':'固定街区'}</button><button data-action="city-enter" ${near?'':'disabled'}>${near?'进入 '+esc(near.name)+' · E':'靠近地点后按 E'}</button>`
         :`<button data-action="city-street">回到街头 · M</button><button data-action="city-enter" ${near?'':'disabled'}>${near?'进入 '+esc(near.name)+' · E':'靠近地点后按 E'}</button>`);
   }
   function flowerPanel(){
@@ -669,7 +669,7 @@
     $board.innerHTML=headings+'<h2>'+esc(leg?districtName(leg.from)+' → '+districtName(leg.to):'即将抵达')+'</h2><p>'+(trip.stage==='bank'?'沿本地道路走到 F3 岸边。':leg?.mode==='ferry'?'F3 正在渡河；读说明、暂停或离开页面时停止。':'沿已开放的街区连接完成一段虚构短途。')+'</p><p id="travel-progress" role="status">'+(ui.city.transit?Math.ceil(ui.city.transit.duration-ui.city.transit.elapsed)+' 秒':'准备出发')+'</p><button class="secondary" data-action="travel-cancel">取消旅程，返回出发处</button>';
   }
   function travelToDistrict(id){
-    if(id===ui.city.districtId){useStreetView();ui.cityMode='map';render();return;}
+    if(id===ui.city.districtId){useDistrictView();ui.cityMode='map';render();return;}
     const place=Object.values(C.PLACES).find(p=>p.districtId===id);
     if(place)travelTo(place.id);else{
       const marker=map.session.overview.markers.find(p=>p.districtId===id);if(marker)travelTo(null,marker);
@@ -728,7 +728,7 @@
   }
   async function localRoute(point,id,onArrival,radius=C.ARRIVAL_RADIUS){
     ui.routeController?.abort();const controller=new AbortController(),token=++ui.routeSequence,district=ui.city.districtId;
-    ui.routeController=controller;ui.routePending=true;ui.cityPath=[];ui.cityTarget=id;ui.routeArrival=onArrival||null;ui.cityKeys.clear();ui.cityMode='map';useStreetView();render();
+    ui.routeController=controller;ui.routePending=true;ui.cityPath=[];ui.cityTarget=id;ui.routeArrival=onArrival||null;ui.cityKeys.clear();ui.cityMode='map';useDistrictView();render();
     try{
       const path=await C.routeAsync(ui.city,point,{mode:ui.city.bike.mounted?'bike':'walk',signal:controller.signal});
       if(token!==ui.routeSequence||controller.signal.aborted||ui.city.districtId!==district||!available())return;
@@ -765,9 +765,9 @@
     const leg=trip.legs[trip.index];
     if(!leg){
       const target=trip.target,point=trip.point;ui.travel=null;map.travelDeparture=null;save();
-      useStreetView();travelTo(target,point);return;
+      useDistrictView();travelTo(target,point);return;
     }
-    useStreetView();ui.cityMode='map';
+    useDistrictView();ui.cityMode='map';
     if(leg.mode==='ferry'){
       trip.stage='bank';const bank=C.data.anchors[leg.from==='station'?'ferrySouth':'ferryNorth'];
       localRoute(bank,null,()=>{
@@ -790,12 +790,12 @@
   }
   function cancelTravel(){
     if(ui.modal&&['travel','boarding'].includes(ui.modal.kind))closeModal();
-    const departure=map.travelDeparture;ui.travel=null;cancelRoutes();useStreetView();
+    const departure=map.travelDeparture;ui.travel=null;cancelRoutes();useDistrictView();
     map.controller?.abort();map.sequence++;
     if(!departure){map.loading=false;map.error=null;render();return;}
     mapOperation(async(signal,current)=>{
       await loadDistrict(C.requiredDistrict(departure),signal);if(!current())return;
-      ui.city=C.restore(departure);ui.cityMode='map';useStreetView();map.travelDeparture=null;save();
+      ui.city=C.restore(departure);ui.cityMode='map';useDistrictView();map.travelDeparture=null;save();
     });
   }
   async function followCart(){
@@ -1062,7 +1062,7 @@
       case 'start':{const n=Number($('seed-input')?.value);if(!Number.isInteger(n)||n<1||n>2147483647){notify('顾客安排请输入 1 到 2147483647 的整数。',true);return;}state=R.createGame(n);dispatch({type:'start'});break;}
       case 'city-travel':travelTo(data.place);break;
       case 'city-district':travelToDistrict(data.district);break;
-      case 'city-bike':if(inCity()&&!state.life.arrangement){cancelRoutes();const carrying=ui.city.bike.mounted||ui.city.bike.pushing;ui.city=C.toggleBike(ui.city);if(ui.cityMode==='place')useStreetView();ui.cityMode='map';notify(ui.city.bike.pushing?'推着车过桥，到宽路上继续骑。':ui.city.bike.mounted?'骑上车了。宽桥直接过，窄桥自动推车。':carrying?'车停好了。回来按 B 就能带走。':'先靠近自行车。');save();render();}break;
+      case 'city-bike':if(inCity()&&!state.life.arrangement){cancelRoutes();const carrying=ui.city.bike.mounted||ui.city.bike.pushing;ui.city=C.toggleBike(ui.city);if(ui.cityMode==='place')useDistrictView();ui.cityMode='map';notify(ui.city.bike.pushing?'推着车过桥，到宽路上继续骑。':ui.city.bike.mounted?'骑上车了。宽桥直接过，窄桥自动推车。':carrying?'车停好了。回来按 B 就能带走。':'先靠近自行车。');save();render();}break;
       case 'city-bike-find':travelTo(null,ui.city.bike);break;
       case 'city-notebook':ui.notebook=!ui.notebook;render();break;
       case 'flower-start':dispatch({type:'flowerStart'});break;
@@ -1072,9 +1072,9 @@
       case 'flower-cancel':dispatch({type:'flowerCancel'});break;
       case 'flower-store':if(nearBike())dispatch({type:'flowerStore',stored:!state.life.bouquet.stored});else notify('先走回停放自行车的位置。',true);break;
       case 'flower-use':if(ui.cityMode==='place'&&C.near(ui.city)?.id===(data.target==='display'?'pub':'lotte'))dispatch({type:'flowerUse',target:data.target});break;
-      case 'city-map':if(state.life.arrangement)return;ui.cityMode='map';useStreetView();ui.cityKeys.clear();setPanel(false);render();break;
+      case 'city-map':if(state.life.arrangement)return;ui.cityMode='map';useDistrictView();ui.cityKeys.clear();setPanel(false);render();break;
       case 'city-overview':ui.cityMode='map';ui.cityCamera='city';ui.cityKeys.clear();render();break;
-      case 'city-street':ui.cityMode='map';useStreetView();ui.cityKeys.clear();render();break;
+      case 'city-street':ui.cityMode='map';useDistrictView();ui.cityKeys.clear();render();break;
       case 'street-hint-close':ui.hintDismissed=true;render();break;
       case 'tutorial-dismiss':ui.tutorialSeen=true;save();render();break;
       case 'city-enter':enterCityPlace();break;
@@ -1126,12 +1126,12 @@
     const key=e.key.toLowerCase();
     if(journey.key(e))return;
     if(backstage.key(e))return;
-    if(inCity()&&!state.life.arrangement&&ui.cityMode==='map'&&['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'].includes(key)){e.preventDefault();if(ui.travel)return;const returnToLocal=ui.cityCamera==='city',canceledRoute=ui.cityPath.length>0||ui.cityTarget!==null||ui.routePending,held=[...ui.cityKeys];if(returnToLocal)useStreetView();cancelRoutes();held.forEach(k=>ui.cityKeys.add(k));ui.cityKeys.add(key);if(canceledRoute||returnToLocal)render();return;}
+    if(inCity()&&!state.life.arrangement&&ui.cityMode==='map'&&['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'].includes(key)){e.preventDefault();if(ui.travel)return;const returnToLocal=ui.cityCamera==='city',canceledRoute=ui.cityPath.length>0||ui.cityTarget!==null||ui.routePending,held=[...ui.cityKeys];if(returnToLocal)useDistrictView();cancelRoutes();held.forEach(k=>ui.cityKeys.add(k));ui.cityKeys.add(key);if(canceledRoute||returnToLocal)render();return;}
     if(e.repeat)return;
     if(key==='o'){e.preventDefault();togglePanel();return;}
     if(key==='p'||key==='escape'){e.preventDefault();pause();return;}
     if(key==='h'){e.preventDefault();showHelp();return;}
-    if(inCity()&&!state.life.arrangement){if(key==='b'){e.preventDefault();handleAction({dataset:{action:'city-bike'}});return;}if(key==='m'){e.preventDefault();if(ui.cityMode==='place'){ui.cityMode='map';useStreetView();}else if(ui.cityCamera==='street')ui.cityCamera='city';else useStreetView();render();return;}if(key==='e'&&ui.cityMode==='map'){e.preventDefault();enterCityPlace();return;}}
+    if(inCity()&&!state.life.arrangement){if(key==='b'){e.preventDefault();handleAction({dataset:{action:'city-bike'}});return;}if(key==='m'){e.preventDefault();if(ui.cityMode==='place'){ui.cityMode='map';useDistrictView();}else if(ui.cityCamera==='street')ui.cityCamera='city';else useDistrictView();render();return;}if(key==='e'&&ui.cityMode==='map'){e.preventDefault();enterCityPlace();return;}}
     if(state.phase==='brew'&&key===' '){e.preventDefault();brewHit();return;}
     if(state.phase==='forage'){
       if(['a','d','arrowleft','arrowright'].includes(key)){e.preventDefault();dispatch({type:'forageMove',direction:['a','arrowleft'].includes(key)?-1:1});return;}

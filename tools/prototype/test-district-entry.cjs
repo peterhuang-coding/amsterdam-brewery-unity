@@ -332,16 +332,19 @@ test('explicit new game resets economy and both actor/bike through retryable pub
   assert.deepEqual(h.diagnostics().game,R.createGame(42));
 });
 
-test('a new local map uses the existing close following camera, with district fit still explicit',async()=>{
+test('a new local map starts in the fixed district view, with follow still explicit',async()=>{
   const f=makeFixture(),h=await harness(envelope(start(),cityAt(f,'pub')),{fixture:f});
   await h.frames(1);
   assert.equal(h.diagnostics().mapMode,'local');
-  assert.equal(h.diagnostics().scene.transform.camera,'street','first frame is not an empty whole-district fit');
+  assert.equal(h.diagnostics().scene.transform.camera,'fit','first frame keeps the map and venue icons still');
   const bounds=f.byId.jordaan.bounds;
-  const expected=Math.min(1100/(bounds[2]-bounds[0]),640/(bounds[3]-bounds[1]))*2.6;
+  const expected=Math.min(1100/(bounds[2]-bounds[0]),640/(bounds[3]-bounds[1]));
   assert.ok(Math.abs(h.diagnostics().scene.transform.scale-expected)<1e-6);
   await h.click({action:'city-zoom'});await h.frames(1);
-  assert.equal(h.diagnostics().scene.transform.camera,'fit','the existing whole-district control remains available');
+  assert.equal(h.diagnostics().scene.transform.camera,'street','follow is an explicit choice');
+  assert.ok(Math.abs(h.diagnostics().scene.transform.scale-expected*2.6)<1e-6);
+  await h.click({action:'city-zoom'});await h.frames(1);
+  assert.equal(h.diagnostics().scene.transform.camera,'fit','the same control returns to the fixed district');
 });
 
 test('the production entry requests the d30 manifest',async()=>{
@@ -358,7 +361,7 @@ test('the first direction key in overview returns to close local view and moves 
   assert.equal(event.defaultPrevented,true);
   assert.ok(after.x>before.x,'the same held key is retained for ordinary movement');
   assert.equal(h.diagnostics().mapMode,'local','the key is not consumed by an overview-only camera toggle');
-  assert.equal(h.diagnostics().scene.transform.camera,'street');
+  assert.equal(h.diagnostics().scene.transform.camera,'fit','the local view stays fixed');
 });
 
 test('overview direction keys retain modal, form, travel and arrangement guards',async()=>{
@@ -426,54 +429,54 @@ test('desktop map-only grid caps the main column and preserves responsive sideba
   assert.match(css,/@media\(min-width:1450px\)\{body\.is-city-map \.play-layout\{grid-template-columns:minmax\(0,760px\) 400px\}\}/);
 });
 
-test('local routes, explicit street returns and M restore close view after district fit',async()=>{
+test('local routes, explicit returns and M keep the fixed district view',async()=>{
   const f=makeFixture(),h=await harness(envelope(start(),cityAt(f,'pub')),{fixture:f});
   await fitLocalDistrict(h);
   await h.travel('lotte');
-  assert.equal(h.diagnostics().scene.transform.camera,'street','a local destination route returns to close view');
+  assert.equal(h.diagnostics().scene.transform.camera,'fit','a local destination route keeps the fixed map');
   await h.click({action:'city-map'});await fitLocalDistrict(h);
   await h.click({action:'city-overview'});await h.frames(1);
   await h.click({action:'city-street'});await h.frames(1);
-  assert.equal(h.diagnostics().scene.transform.camera,'street','the explicit street button does not preserve district fit');
+  assert.equal(h.diagnostics().scene.transform.camera,'fit','the explicit local button keeps the fixed district');
   await fitLocalDistrict(h);await h.click({action:'city-overview'});await h.frames(1);
   h.key('m');await h.frames(1);
   assert.equal(h.diagnostics().mapMode,'local');
-  assert.equal(h.diagnostics().scene.transform.camera,'street','M returns from overview to close local view');
+  assert.equal(h.diagnostics().scene.transform.camera,'fit','M returns from overview to the fixed local map');
 });
 
-test('leaving the pub and cancelling travel return to the close local view',async()=>{
+test('leaving the pub and cancelling travel return to the fixed local map',async()=>{
   const f=makeFixture(),h=await harness(envelope(start(),cityAt(f,'pub')),{fixture:f});
   await fitLocalDistrict(h);h.key('e');await h.frames(1);
   assert.match(h.board(),/data-action="brew"/);
   await h.click({action:'city-map'});await h.frames(1);
-  assert.equal(h.diagnostics().scene.transform.camera,'street','leaving a venue restores close view');
+  assert.equal(h.diagnostics().scene.transform.camera,'fit','leaving a venue restores the fixed map');
   await fitLocalDistrict(h);
   await h.click({action:'city-travel',place:'market'});
   await h.clickModal(1);await h.frames(1);
   assert.equal(h.diagnostics().mapMode,'local');
-  assert.equal(h.diagnostics().scene.transform.camera,'street','cancelling a proposal returns to close local view');
+  assert.equal(h.diagnostics().scene.transform.camera,'fit','cancelling a proposal restores the fixed local map');
 });
 
-test('bicycle exit from a venue restores close view after district fit',async()=>{
+test('bicycle exit from a venue keeps the fixed district view',async()=>{
   const f=makeFixture(),h=await harness(envelope(start(),cityAt(f,'pub')),{fixture:f});
   await fitLocalDistrict(h);h.key('e');await h.frames(1);
   assert.match(h.board(),/data-action="brew"/);
   h.key('b');await h.frames(1);
   assert.equal(h.diagnostics().mapMode,'local');
-  assert.equal(h.diagnostics().scene.transform.camera,'street','B from a venue must not return to district fit');
+  assert.equal(h.diagnostics().scene.transform.camera,'fit','B from a venue keeps the fixed district');
   assert.equal(h.diagnostics().city.bike.mounted,true,'the existing bicycle action is preserved');
   h.close();
 });
 
-test('cross-district arrival and in-progress cancellation both finish in close local view',async()=>{
+test('cross-district arrival and in-progress cancellation both finish in the fixed local map',async()=>{
   const f=makeFixture(),h=await harness(envelope(start(),cityAt(f,'pub')),{fixture:f});
   await fitLocalDistrict(h);await h.travel('market');
   assert.equal(h.diagnostics().city.districtId,'depijp');
-  assert.equal(h.diagnostics().scene.transform.camera,'street','remote arrival is not left at whole-district scale');
+  assert.equal(h.diagnostics().scene.transform.camera,'fit','remote arrival keeps the fixed district');
   await fitLocalDistrict(h);await h.click({action:'city-travel',place:'pub'});await h.clickModal(0);
   await h.click({action:'travel-cancel'});await h.frames(1);
   assert.equal(h.diagnostics().city.districtId,'depijp');
-  assert.equal(h.diagnostics().scene.transform.camera,'street','restoring a departure restores close view');
+  assert.equal(h.diagnostics().scene.transform.camera,'fit','restoring a departure keeps the fixed map');
 });
 
 test('d29 entry state preserves remote restores and finishes durable transitions without replaying game actions',async()=>{
@@ -502,15 +505,19 @@ test('d29 entry state preserves remote restores and finishes durable transitions
   assert.deepEqual(returned.diagnostics().game,expected,'pending return never advances another day');
 });
 
-test('local zoom is discoverable and changes the real district transform while overview remains a distinct control',async()=>{
+test('local follow is discoverable and changes the real district transform while overview remains a distinct control',async()=>{
   const h=await harness(envelope(start(),null));await h.frames(1);
-  assert.match(h.toolbar(),/data-action="city-zoom"/,'zoom belongs to the local view it changes');
+  assert.match(h.toolbar(),/data-action="city-zoom"/,'follow belongs to the fixed local view');
+  assert.match(h.toolbar(),/跟随人物/,'the fixed map offers the follow toggle');
+  const fixed=h.diagnostics().scene.transform.scale;
+  await h.click({action:'city-zoom'});await h.frames(1);
   const close=h.diagnostics().scene.transform.scale;
+  assert.ok(close>fixed,'follow magnifies the local district');
+  assert.equal(h.diagnostics().scene.transform.camera,'street');
   await h.click({action:'city-zoom'});await h.frames(1);
-  const fit=h.diagnostics().scene.transform.scale;
-  assert.ok(fit<close,'the explicit control reveals the whole district');
-  await h.click({action:'city-zoom'});await h.frames(1);
-  assert.ok(h.diagnostics().scene.transform.scale>fit,'the same control restores close local scale');
+  assert.ok(h.diagnostics().scene.transform.scale<close,'the same control restores the fixed district');
+  assert.equal(h.diagnostics().scene.transform.camera,'fit');
+  assert.match(h.toolbar(),/跟随人物/);
   await h.click({action:'city-overview'});await h.frames(1);
   assert.equal(h.diagnostics().mapMode,'overview');
   assert.doesNotMatch(h.toolbar(),/data-action="city-zoom"/,'overview fits all districts');
